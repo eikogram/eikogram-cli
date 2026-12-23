@@ -7,7 +7,7 @@ plugins:
   - rubocop-rspec
 
 AllCops:
-  TargetRubyVersion: 3.2
+  TargetRubyVersion: 3.3
 
 # The profile tables in validator.rb and the usage text in cli.rb are data:
 # their lines are as long as the profile descriptions need.
