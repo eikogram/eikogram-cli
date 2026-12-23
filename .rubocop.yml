@@ -1,0 +1,55 @@
+inherit_from:
+  - https://raw.githubusercontent.com/riboseinc/oss-guides/main/ci/rubocop.yml
+
+plugins:
+  - rubocop-rake
+  - rubocop-performance
+  - rubocop-rspec
+
+AllCops:
+  TargetRubyVersion: 3.3
+
+# The profile tables in validator.rb and the usage text in cli.rb are data:
+# their lines are as long as the profile descriptions need.
+Layout/LineLength:
+  Exclude:
+    - "lib/eikogram/validator.rb"
+    - "lib/eikogram/cli.rb"
+    - "lib/eikogram/detector.rb"
+    - "spec/**/*"
+
+# Per-format validation steps read better whole than split into fragments.
+Metrics/AbcSize:
+  Max: 20
+  Exclude:
+    - "lib/eikogram/validator.rb"
+    - "lib/eikogram/cli.rb"
+    - "lib/eikogram/report.rb"
+
+Metrics/CyclomaticComplexity:
+  Max: 10
+  Exclude:
+    - "lib/eikogram/validator.rb"
+    - "lib/eikogram/cli.rb"
+
+Metrics/PerceivedComplexity:
+  Max: 10
+  Exclude:
+    - "lib/eikogram/validator.rb"
+    - "lib/eikogram/cli.rb"
+
+Metrics/MethodLength:
+  Max: 18
+  Exclude:
+    - "lib/eikogram/validator.rb"
+    - "lib/eikogram/cli.rb"
+    - "lib/eikogram/report.rb"
+
+Metrics/ParameterLists:
+  Max: 6
+
+RSpec/ExampleLength:
+  Max: 15
+
+RSpec/MultipleExpectations:
+  Max: 6
