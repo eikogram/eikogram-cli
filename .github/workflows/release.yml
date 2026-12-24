@@ -1,14 +1,16 @@
 name: release
 
-# Publishes the eikogram gem to rubygems.org through Trusted Publishing (OIDC):
-# the rubygems/configure-rubygems-credentials step exchanges the Actions
+# Publishes the eikogram gem for every supported platform through the
+# rb-sys-dock cross-gem matrix (.github/actions/cross-gem-rc2, on
+# rake-compiler-dock 1.13.0.rc2), the parsanol-ruby release layout: one
+# precompiled native gem per platform
+# plus the plain ruby-platform SOURCE gem (compile on install). Versions
+# are bumped in lib/eikogram/version.rb before dispatching; every pkg/*.gem is
+# pushed to rubygems.org through Trusted Publishing (OIDC): the
+# rubygems/configure-rubygems-credentials step exchanges the Actions
 # id-token for a short-lived push credential. The gem's Trusted Publisher
-# entry on rubygems.org must allow owner=eikogram, repo=eikogram-cli-ruby,
+# entry on rubygems.org must allow owner=eikogram, repo=eikogram-ruby,
 # workflow=release.yml.
-#
-# Owner-gated via workflow_dispatch. Versions are bumped in
-# lib/eikogram/version.rb before dispatching; an already-pushed gem/version is
-# treated as success so re-dispatching is idempotent.
 on:
   workflow_dispatch:
 
@@ -22,8 +24,79 @@ permissions:
   contents: read
 
 jobs:
+  ci-data:
+    name: Fetch CI data
+    runs-on: ubuntu-latest
+    outputs:
+      result: ${{ steps.fetch.outputs.result }}
+      platforms: ${{ steps.platforms.outputs.platforms }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Assert the ext lock is consistent with the manifests
+        run: cargo metadata --locked --format-version 1 > /dev/null
+
+      - id: fetch
+        uses: oxidize-rb/actions/fetch-ci-data@v1
+        with:
+          supported-ruby-platforms: |
+            exclude: [x64-mingw32]
+          stable-ruby-versions: |
+            only: [3.3, 3.4, 4.0]
+
+      # The glibc linux gems are published as -linux-gnu: a bare `-linux`
+      # gem also matches a musl host (Gem::Platform#=== treats the unsuffixed
+      # linux platform as compatible with -linux-musl), so Alpine resolved the
+      # glibc build instead of the -linux-musl one. The musl names unchanged.
+      - name: Name the glibc platforms -linux-gnu
+        id: platforms
+        env:
+          RESULT: ${{ steps.fetch.outputs.result }}
+        run: |
+          echo "platforms=$(jq -c '
+            ."supported-ruby-platforms"
+            | map(if . == "x86_64-linux" then "x86_64-linux-gnu"
+                  elif . == "aarch64-linux" then "aarch64-linux-gnu"
+                  elif . == "arm-linux" then "arm-linux-gnu"
+                  else . end)' <<< "$RESULT")" >> "$GITHUB_OUTPUT"
+
+
+  build:
+    name: Cross-build gems
+    needs: ci-data
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        ruby-platform: ${{ fromJSON(needs.ci-data.outputs.platforms) }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.4"
+
+      # Cross build on rake-compiler-dock 1.13.0.rc2 (adds Ruby 4.1) via
+      # the local cross-gem-rc2 action: rb_sys 0.9.130 pins
+      # rake-compiler-dock = 1.12.0 and upstream oxidize-rb/rb-sys#816 is
+      # rc1 only, so that action swaps in rc2 and rebuilds the rb-sys
+      # image on the rc2 base.
+      - uses: ./.github/actions/cross-gem-rc2
+        id: cross-gem
+        with:
+          platform: ${{ matrix.ruby-platform }}
+          ruby-versions: "3.3,3.4,4.0"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cross-gem-${{ matrix.ruby-platform }}
+          path: ${{ steps.cross-gem.outputs.gem-path }}
+          if-no-files-found: error
+
   release:
     name: Release
+    needs: build
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -34,29 +107,46 @@ jobs:
       - uses: ruby/setup-ruby@v1
         with:
           ruby-version: "3.4"
-          bundler-cache: true
 
-      - name: Build the gem
-        run: gem build eikogram.gemspec
+      - name: Install gem dependencies
+        run: bundle install
 
-      - name: List the built gem
-        run: ls -la *.gem
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: cross-gem-*
+          merge-multiple: true
+          path: pkg/
+
+      # The plain ruby-platform gem: compile-on-install, binary-free.
+      - name: Package the source gem
+        run: bundle exec rake gem:native:any
+
+      - name: List built gems
+        run: ls -la pkg/
 
       - name: Configure RubyGems credentials for Trusted Publishing
         uses: rubygems/configure-rubygems-credentials@v2.1.0
 
-      - name: Push the gem to rubygems.org
+      - name: Push the gems to rubygems.org
+        working-directory: pkg/
         run: |
           set -euo pipefail
-          gem_file=$(ls eikogram-*.gem)
-          if push_out=$(gem push "$gem_file" 2>&1); then
-            echo "$push_out"
-          else
-            rc=$?
+          # The exit comes AFTER the loop: an exit inside it would stop
+          # after the FIRST gem (the parsanol lesson). Failures accumulate;
+          # an already-pushed gem/version is treated as success.
+          final_rc=0
+          for f in *.gem; do
+            if push_out=$(gem push "$f" 2>&1); then
+              echo "$push_out"
+              continue
+            else
+              rc=$?
+            fi
             echo "$push_out"
             if printf '%s' "$push_out" | grep -qiE 'already been pushed|Repushing of gem versions is not allowed'; then
-              echo "::notice title=Idempotent publish::$gem_file already on rubygems.org; treating as success."
-              exit 0
+              echo "::notice title=Idempotent publish::$f already on rubygems.org; treating as success."
+              continue
             fi
-            exit "$rc"
-          fi
+            final_rc="$rc"
+          done
+          exit "$final_rc"
