@@ -27,3 +27,23 @@ Gemfile.lock
 
 .rspec_status
 .DS_Store
+
+# Rust build output
+/target
+/ext/eikogram_ruby/.rb-sys
+
+# Compiled native extension
+lib/eikogram/*.bundle
+lib/eikogram/*.so
+lib/eikogram/*.dylib
+lib/eikogram/*.dll
+lib/eikogram/*/*.bundle
+lib/eikogram/*/*.so
+lib/eikogram/*/*.dylib
+lib/eikogram/*/*.dll
+
+# Local extension build artifacts
+ext/eikogram_ruby/Makefile
+ext/eikogram_ruby/mkmf.log
+ext/eikogram_ruby/*.bundle
+ext/eikogram_ruby/*.bundle.dSYM/

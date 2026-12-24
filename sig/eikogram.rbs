@@ -1,0 +1,560 @@
+# Type signatures for the eikogram gem: the Eikogram Drawing Model classes
+# (native extension via Magnus) and the model's error classes.
+#
+# Fieldless Rust enums are Symbols (:tuple, :rect, :round, :start, ...);
+# enums that carry values are kind-tagged classes whose values are returned
+# by the kind-named accessor (nil when not carried by the current variant).
+module Eikogram
+  class Error < StandardError
+  end
+
+  class LossError < Error
+    attr_reader report: LossReport?
+
+    def initialize: (?String? message, ?report: LossReport?) -> void
+  end
+
+  class Matrix
+    attr_reader m11: Float
+    attr_reader m12: Float
+    attr_reader m21: Float
+    attr_reader m22: Float
+    attr_reader dx: Float
+    attr_reader dy: Float
+
+    def self.identity: () -> Matrix
+    def self.new: (?m11: Float, ?m12: Float, ?m21: Float, ?m22: Float, ?dx: Float, ?dy: Float) -> Matrix
+  end
+
+  class Segment
+    attr_reader kind: Symbol
+    attr_reader x: Float?
+    attr_reader y: Float?
+    attr_reader x1: Float?
+    attr_reader y1: Float?
+    attr_reader x2: Float?
+    attr_reader y2: Float?
+    attr_reader rx: Float?
+    attr_reader ry: Float?
+    attr_reader rotation: Float?
+    attr_reader large: bool?
+    attr_reader sweep: bool?
+
+    def self.move_to: (x: Float, y: Float) -> Segment
+    def self.line_to: (x: Float, y: Float) -> Segment
+    def self.cubic_to: (x1: Float, y1: Float, x2: Float, y2: Float, x: Float, y: Float) -> Segment
+    def self.arc_to: (rx: Float, ry: Float, rotation: Float, large: bool, sweep: bool, x: Float, y: Float) -> Segment
+    def self.close: () -> Segment
+  end
+
+  class PathGeometry
+    def self.new: (?segments: Array[Segment], ?join: Symbol) -> PathGeometry
+    def segments: () -> Array[Segment]
+    def join: () -> Symbol
+    def push: (Segment) -> void
+    alias << push
+    def size: () -> Integer
+    alias length size
+  end
+
+  class Color
+    attr_reader red: Integer
+    attr_reader green: Integer
+    attr_reader blue: Integer
+
+    def self.new: (red: Integer, green: Integer, blue: Integer) -> Color
+    def self.black: () -> Color
+    def self.white: () -> Color
+    def to_a: () -> Array[Integer]
+  end
+
+  class FillStyle
+    def self.none: () -> FillStyle
+    def self.solid: (color: Color) -> FillStyle
+    def self.pattern_ref: (id: String | Symbol) -> FillStyle
+    def self.hatch_ref: (id: String | Symbol) -> FillStyle
+    def kind: () -> Symbol
+    def color: () -> Color?
+    def id: () -> String?
+  end
+
+  class Fill
+    def self.new: (style: FillStyle) -> Fill
+    def self.none: () -> Fill
+    def self.solid: (color: Color) -> Fill
+    def self.pattern_ref: (id: String | Symbol) -> Fill
+    def self.hatch_ref: (id: String | Symbol) -> Fill
+    def style: () -> FillStyle
+    def kind: () -> Symbol
+    def color: () -> Color?
+    def id: () -> String?
+  end
+
+  class Width
+    def self.one_pixel: () -> Width
+    def self.one_legacy: () -> Width
+    def self.scaled: (Float | Integer) -> Width
+    def self.count: (Integer) -> Width
+    def self.zero: () -> Width
+    def kind: () -> Symbol
+    def value: () -> (Float | Integer | nil)
+  end
+
+  class LineJoin
+    def self.round: () -> LineJoin
+    def self.bevel: () -> LineJoin
+    def self.miter: (limit: Float | Integer) -> LineJoin
+    def kind: () -> Symbol
+    def limit: () -> Float?
+  end
+
+  class Dash
+    def self.new: (values: Array[Float | Integer]) -> Dash
+    def values: () -> Array[Float]
+    alias to_a values
+  end
+
+  class Stroke
+    def self.solid: (
+      color: Color,
+      width: Width | Float | Integer | Symbol,
+      ?dash: Dash | Array[Float | Integer]?,
+      ?cap: Symbol?,
+      ?join: LineJoin | Symbol?,
+      ?miter_limit: Float?,
+    ) -> Stroke
+    def self.none_with_zero_width: () -> Stroke
+    def self.from_fill: (color: Color) -> Stroke
+    def kind: () -> Symbol
+    def color: () -> Color?
+    def width: () -> Width?
+    def dash: () -> Dash?
+    def cap: () -> Symbol?
+    def join: () -> LineJoin?
+    def miter_limit: () -> Float?
+  end
+
+  class PathPaint
+    def self.new: (
+      ?fill: Fill | Symbol | nil,
+      ?stroke: Stroke | nil,
+      ?clip: Integer?,
+      ?stroke_from_fill: bool,
+    ) -> PathPaint
+    def fill: () -> Fill?
+    def stroke: () -> Stroke?
+    def clip: () -> Integer?
+    def stroke_from_fill: () -> bool
+  end
+
+  class Arrangement
+    def self.region_stroke_first: () -> Arrangement
+    def self.region_fill_first: () -> Arrangement
+    def self.contour_open: (?leading_fill_space: bool) -> Arrangement
+    def self.deferred_path: () -> Arrangement
+    def self.form_closed: () -> Arrangement
+    def self.attr_map: () -> Arrangement
+    def self.solid_rect_fill: () -> Arrangement
+    def self.bare_shape: () -> Arrangement
+    def kind: () -> Symbol
+    def leading_fill_space: () -> bool?
+  end
+
+  class DevicePoint
+    attr_reader x: Integer
+    attr_reader y: Integer
+
+    def self.new: (x: Integer, y: Integer) -> DevicePoint
+  end
+
+  class DeviceRect
+    attr_reader left: Integer
+    attr_reader top: Integer
+    attr_reader right: Integer
+    attr_reader bottom: Integer
+
+    def self.new: (left: Integer, top: Integer, right: Integer, bottom: Integer) -> DeviceRect
+  end
+
+  class DevicePen
+    def self.new: (style: Integer, width: DevicePoint, color: Color) -> DevicePen
+    def style: () -> Integer
+    def width: () -> DevicePoint
+    def color: () -> Color
+  end
+
+  class DeviceBrush
+    def self.solid: (style: Integer, color: Color) -> DeviceBrush
+    def self.pattern: (id: String | Symbol) -> DeviceBrush
+    def kind: () -> Symbol
+    def style: () -> Integer?
+    def color: () -> Color?
+    def id: () -> String?
+  end
+
+  class DevicePaint
+    def self.new: (?pen: DevicePen?, ?brush: DeviceBrush?, ?miter_limit: Float?) -> DevicePaint
+    def pen: () -> DevicePen?
+    def brush: () -> DeviceBrush?
+    def miter_limit: () -> Float?
+  end
+
+  class TextNative
+    attr_reader escapement: Integer
+    attr_reader height: Float?
+    attr_reader y: Float?
+
+    def self.new: (escapement: Integer, ?height: Float?, ?y: Float?) -> TextNative
+  end
+
+  class TextRun
+    def self.new: (
+      bounds: DeviceRect,
+      reference: DevicePoint,
+      font: String | Array[Integer],
+      align: Integer,
+    ) -> TextRun
+    def bounds: () -> DeviceRect
+    def reference: () -> DevicePoint
+    def font: () -> String
+    def align: () -> Integer
+  end
+
+  class TextDraw
+    def self.new: (
+      x: Float,
+      y: Float,
+      font_height: Float,
+      color: Color,
+      content: String | Symbol,
+      ?face: String | Symbol?,
+      ?rotation: Integer?,
+      ?italic: bool,
+      ?underline: bool,
+      ?strikeout: bool,
+      ?weight: Integer,
+      ?anchor: Symbol,
+      ?baseline: Symbol,
+      ?native: TextNative?,
+      ?font_continuation: bool,
+      ?device_run: TextRun?,
+    ) -> TextDraw
+
+    def x: () -> Float
+    def y: () -> Float
+    def font_height: () -> Float
+    def face: () -> String?
+    def color: () -> Color
+    def rotation: () -> Integer?
+    def italic: () -> bool
+    def underline: () -> bool
+    def strikeout: () -> bool
+    def weight: () -> Integer
+    def anchor: () -> Symbol
+    def baseline: () -> Symbol
+    def content: () -> String
+    def native: () -> TextNative?
+    def font_continuation: () -> bool
+    def device_run: () -> TextRun?
+  end
+
+  class Preamble
+    attr_reader tx: Float
+    attr_reader ty: Float
+
+    def self.new: (?tx: Float, ?ty: Float) -> Preamble
+  end
+
+  class Canvas
+    attr_reader width: Float
+    attr_reader height: Float
+    attr_reader degenerate_y_repair: bool
+    attr_reader alias_namespace: bool
+    attr_reader scale: Integer
+
+    def self.new: (
+      width: Float,
+      height: Float,
+      ?preamble: Preamble?,
+      ?degenerate_y_repair: bool,
+      ?alias_namespace: bool,
+      ?scale: Integer,
+    ) -> Canvas
+
+    def preamble: () -> Preamble
+  end
+
+  class ClipShape
+    def self.bounds: (geometry: PathGeometry) -> ClipShape
+    def self.path: (geometry: PathGeometry) -> ClipShape
+    def kind: () -> Symbol
+    def geometry: () -> PathGeometry
+  end
+
+  class ClipDef
+    attr_reader id: Integer
+
+    def self.new: (id: Integer, shape: ClipShape) -> ClipDef
+    def shape: () -> ClipShape
+    def kind: () -> Symbol
+    def geometry: () -> PathGeometry
+  end
+
+  class RasterFormat
+    def self.png: () -> RasterFormat
+    def self.jpeg: (?zero_padded: bool) -> RasterFormat
+    def kind: () -> Symbol
+    def zero_padded: () -> bool?
+  end
+
+  class Raster
+    def self.new: (
+      format: RasterFormat | Symbol | String,
+      payload: String | Array[Integer],
+      ?zero_padded: bool,
+    ) -> Raster
+    def format: () -> RasterFormat
+    def payload: () -> String
+  end
+
+  class RasterPatternDef
+    attr_reader id: Integer
+    attr_reader width: Integer
+    attr_reader height: Integer
+
+    def self.new: (id: Integer, raster: Raster, width: Integer, height: Integer) -> RasterPatternDef
+    def raster: () -> Raster
+  end
+
+  class HatchPatternDef
+    attr_reader id: String
+    attr_reader foreground: Color
+    attr_reader background: Color?
+
+    def self.new: (
+      id: String | Symbol,
+      style: Symbol | String,
+      foreground: Color,
+      ?background: Color?,
+    ) -> HatchPatternDef
+    def style: () -> Symbol
+  end
+
+  class ShapeKind
+    def self.rect: (x: Float, y: Float, width: Float, height: Float) -> ShapeKind
+    def self.rounded_rect: (
+      x: Float,
+      y: Float,
+      width: Float,
+      height: Float,
+      rx: Float,
+      ry: Float,
+    ) -> ShapeKind
+    def self.ellipse: (cx: Float, cy: Float, rx: Float, ry: Float) -> ShapeKind
+    def kind: () -> Symbol
+    def x: () -> Float?
+    def y: () -> Float?
+    def width: () -> Float?
+    def height: () -> Float?
+    def rx: () -> Float?
+    def ry: () -> Float?
+    def cx: () -> Float?
+    def cy: () -> Float?
+  end
+
+  class ShapeDraw
+    def self.new: (kind: ShapeKind) -> ShapeDraw
+    def self.rect: (x: Float, y: Float, width: Float, height: Float) -> ShapeDraw
+    def self.rounded_rect: (
+      x: Float,
+      y: Float,
+      width: Float,
+      height: Float,
+      rx: Float,
+      ry: Float,
+    ) -> ShapeDraw
+    def self.ellipse: (cx: Float, cy: Float, rx: Float, ry: Float) -> ShapeDraw
+    def kind: () -> ShapeKind
+  end
+
+  class ArcForm
+    def self.new: (
+      kind: Symbol | String,
+      clockwise: bool,
+      prefix: DevicePoint,
+      finish: DevicePoint,
+      arc_box: DeviceRect,
+      start: DevicePoint,
+      end: DevicePoint,
+    ) -> ArcForm
+    def kind: () -> Symbol
+    def clockwise: () -> bool
+    def prefix: () -> DevicePoint
+    def finish: () -> DevicePoint
+    def arc_box: () -> DeviceRect
+    def start: () -> DevicePoint
+    def end: () -> DevicePoint
+  end
+
+  class PathProgram
+    def self.polygon: () -> PathProgram
+    def self.polyline: () -> PathProgram
+    def self.curves_per_contour: () -> PathProgram
+    def self.line_from_current: () -> PathProgram
+    def self.curve_from_current: () -> PathProgram
+    def self.multi_contour: (?closed: bool) -> PathProgram
+    def self.figure: (paint: Symbol | String, ?pending: bool, ?closed_regions: bool) -> PathProgram
+    def self.segments: () -> PathProgram
+    def self.blit: (extent: DevicePoint) -> PathProgram
+    def self.poly_bezier: (?prefix: DevicePoint?) -> PathProgram
+    def self.circular: (arc_form: ArcForm) -> PathProgram
+    def kind: () -> Symbol
+    def closed: () -> bool?
+    def paint: () -> Symbol?
+    def pending: () -> bool?
+    def closed_regions: () -> bool?
+    def extent: () -> DevicePoint?
+    def prefix: () -> DevicePoint?
+    def arc_form: () -> ArcForm?
+  end
+
+  class ImageArrangement
+    def self.calibrated: (width: Float, height: Float, x: Float, y: Float) -> ImageArrangement
+    def self.placed: (x: Float, y: Float, width: Float, height: Float) -> ImageArrangement
+    def self.body_bounds: (x: Integer, y: Float, width: Integer, height: Integer) -> ImageArrangement
+    def self.device: (
+      bounds: DeviceRect,
+      destination: DevicePoint,
+      extent: DevicePoint,
+    ) -> ImageArrangement
+    def kind: () -> Symbol
+    def x: () -> Float?
+    def y: () -> Float?
+    def width: () -> Float?
+    def height: () -> Float?
+    def bounds: () -> DeviceRect?
+    def destination: () -> DevicePoint?
+    def extent: () -> DevicePoint?
+  end
+
+  class ImageDraw
+    def self.new: (raster: Raster, arrangement: ImageArrangement) -> ImageDraw
+    def kind: () -> Symbol
+    def raster: () -> Raster
+    def arrangement: () -> ImageArrangement
+  end
+
+  class BareRect
+    def self.new: (
+      x: String | Symbol,
+      y: String | Symbol,
+      width: String | Symbol,
+      height: String | Symbol,
+      fill: String | Symbol,
+    ) -> BareRect
+    def x: () -> String
+    def y: () -> String
+    def width: () -> String
+    def height: () -> String
+    def fill: () -> String
+  end
+
+  class Provenance
+    def self.rect_text: (rect: BareRect) -> Provenance
+    def self.stroke_color: (color: Color) -> Provenance
+    def self.jpeg: () -> Provenance
+    def kind: () -> Symbol
+    def rect: () -> BareRect?
+    def color: () -> Color?
+  end
+
+  class PathDraw
+    def self.new: (geometry: PathGeometry, ?program: PathProgram?) -> PathDraw
+    def geometry: () -> PathGeometry
+    def program: () -> PathProgram?
+  end
+
+  class DrawBody
+    def self.shape: (shape: ShapeDraw) -> DrawBody
+    def self.path: (path: PathDraw) -> DrawBody
+    def self.text: (text: TextDraw) -> DrawBody
+    def self.image: (image: ImageDraw) -> DrawBody
+    def self.bare_rect: (bare_rect: BareRect) -> DrawBody
+    def kind: () -> Symbol
+    def shape: () -> ShapeDraw?
+    def path: () -> PathDraw?
+    def text: () -> TextDraw?
+    def image: () -> ImageDraw?
+    def bare_rect: () -> BareRect?
+  end
+
+  class Draw
+    def self.new: (
+      body: DrawBody,
+      ?paint: PathPaint?,
+      ?arrangement: Arrangement | Symbol | String?,
+      ?origin: DevicePoint?,
+      ?scale: Integer?,
+      ?clip_bracket: DeviceRect?,
+      ?clip_join: bool,
+      ?world_transform: Matrix?,
+      ?provenance: Provenance?,
+      ?device_paint: DevicePaint?,
+    ) -> Draw
+    def paint: () -> PathPaint
+    def arrangement: () -> Arrangement
+    def body: () -> DrawBody
+    def origin: () -> DevicePoint?
+    def scale: () -> Integer?
+    def clip_bracket: () -> DeviceRect?
+    def clip_join: () -> bool
+    def world_transform: () -> Matrix?
+    def provenance: () -> Provenance?
+    def device_paint: () -> DevicePaint?
+  end
+
+  class Item
+    def self.group_open: (transform: Matrix) -> Item
+    def self.group_close: () -> Item
+    def self.state_push: () -> Item
+    def self.state_pop: () -> Item
+    def self.define_clip: (clip: ClipDef) -> Item
+    def self.define_raster_pattern: (pattern: RasterPatternDef) -> Item
+    def self.define_hatch_pattern: (pattern: HatchPatternDef) -> Item
+    def self.clip_rectangle: (rect: DeviceRect) -> Item
+    def self.clip_reset: () -> Item
+    def self.clip_from_path: () -> Item
+    def self.draw: (draw: Draw) -> Item
+    def kind: () -> Symbol
+    def transform: () -> Matrix?
+    def clip: () -> ClipDef?
+    def raster_pattern: () -> RasterPatternDef?
+    def hatch_pattern: () -> HatchPatternDef?
+    def rect: () -> DeviceRect?
+    def draw: () -> Draw?
+  end
+
+  class Drawing
+    def self.new: (canvas: Canvas, ?items: Array[Item]) -> Drawing
+    def canvas: () -> Canvas
+    def items: () -> Array[Item]
+  end
+
+  class LossEntry
+    attr_reader code: String
+    attr_reader detail: String
+
+    def self.new: (code: String | Symbol, detail: String | Symbol) -> LossEntry
+  end
+
+  class LossReport
+    def self.faithful: () -> LossReport
+    def self.loss: (String | Symbol, String | Symbol) -> LossReport
+    def self.new: (?entries: Array[LossEntry]) -> LossReport
+    def faithful?: () -> bool
+    def entries: () -> Array[LossEntry]
+    def push: (String | Symbol, String | Symbol) -> void
+    def merge: (LossReport) -> void
+    def to_s: () -> String
+  end
+end
