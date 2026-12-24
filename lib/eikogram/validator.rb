@@ -8,64 +8,108 @@ module Eikogram
   # eikogram-svg-conform for SVG, eikogram-pdf for PDF, eikogram-cgm for CGM,
   # eikogram-emf for EMF, and eikogram-postscript for PostScript/EPS.
   module Validator
-    FORMATS = %i[svg pdf cgm emf postscript].freeze
+    # The tables below are GLOBAL READ-ONLY: built once when this file loads,
+    # deep-frozen and shareable, so every Ractor reads the same objects. A
+    # plain `.freeze` is not enough — an unfrozen Hash inside a frozen Array is
+    # unshareable, and a worker Ractor reading such a constant raises
+    # Ractor::IsolationError — so they go through `Ractor.make_shareable`.
+    # Nothing may write to them afterwards.
+    FORMATS = Ractor.make_shareable(%i[svg pdf cgm emf postscript])
 
-    EXTENSIONS = {
-      svg: %w[svg], pdf: %w[pdf], cgm: %w[cgm], emf: %w[emf], postscript: %w[ps eps]
-    }.freeze
+    EXTENSIONS = Ractor.make_shareable(
+      {
+        svg: %w[svg], pdf: %w[pdf], cgm: %w[cgm], emf: %w[emf], postscript: %w[ps eps]
+      },
+    )
 
-    VALIDATOR_GEMS = {
-      svg: "eikogram-svg-conform", pdf: "eikogram-pdf", cgm: "eikogram-cgm",
-      emf: "eikogram-emf", postscript: "eikogram-postscript"
-    }.freeze
+    VALIDATOR_GEMS = Ractor.make_shareable(
+      {
+        svg: "eikogram-svg-conform", pdf: "eikogram-pdf", cgm: "eikogram-cgm",
+        emf: "eikogram-emf", postscript: "eikogram-postscript"
+      },
+    )
 
-    SVG_BUCKETS = %i[errors warnings validity_errors infos].freeze
-    SVG_SEVERITIES = { error: :error, validity_error: :error, warning: :warning, info: :info }.freeze
+    SVG_BUCKETS = Ractor.make_shareable(%i[errors warnings validity_errors infos])
+    SVG_SEVERITIES = Ractor.make_shareable(
+      { error: :error, validity_error: :error, warning: :warning, info: :info },
+    )
     SVG_ISSUE_SEVERITY_FALLBACK = :error
 
     # The named profiles per format, with descriptions and the levels where
     # a profile takes a `--level` selector.
-    PDF_PROFILES = [
-      { name: "pdf_a", validator: :PdfA, levels: %w[a1b a1a a2b a2a a3b a3a a4],
-        description: "PDF/A (ISO 19005) archival conformance; levels a1b..a4, default a2b" },
-      { name: "pdf_ua", validator: :PdfUA, description: "PDF/UA (ISO 14289) accessibility conformance" },
-      { name: "pdf_x", validator: :PdfX, levels: %w[x1a x3 x4 x6],
-        description: "PDF/X (ISO 15930) print exchange conformance; levels x1a, x3, x4, x6, default x4" },
-      { name: "pdf_vt", validator: :PdfVT, levels: %w[vt1 vt2],
-        description: "PDF/VT (ISO 16612-2) variable data printing conformance; levels vt1, vt2, default vt1" },
-      { name: "pades", validator: :Pades, levels: %w[b-b b-t b-lt b-lta],
-        level_map: { "b-b" => :"B-B", "b-t" => :"B-T", "b-lt" => :"B-LT", "b-lta" => :"B-LTA" }.freeze,
-        description: "PAdES (ETSI EN 319 142) signature conformance; levels b-b, b-t, b-lt, b-lta, default b-b" },
-      { name: "ltv", validator: :Ltv, description: "Long-term validation (ETSI EN 319 102-1)" },
-      { name: "pdf_2_af", validator: :Pdf2AF, description: "PDF 2.0 Associated Files conformance" },
-      { name: "tagged_pdf", validator: :TaggedPdf, description: "Tagged PDF accessibility conformance" },
-    ].freeze
+    PDF_PROFILES = Ractor.make_shareable(
+      [
+        { name: "pdf_a", validator: :PdfA, levels: %w[a1b a1a a2b a2a a3b a3a a4],
+          description: "PDF/A (ISO 19005) archival conformance; levels a1b..a4, default a2b" },
+        { name: "pdf_ua", validator: :PdfUA, description: "PDF/UA (ISO 14289) accessibility conformance" },
+        { name: "pdf_x", validator: :PdfX, levels: %w[x1a x3 x4 x6],
+          description: "PDF/X (ISO 15930) print exchange conformance; levels x1a, x3, x4, x6, default x4" },
+        { name: "pdf_vt", validator: :PdfVT, levels: %w[vt1 vt2],
+          description: "PDF/VT (ISO 16612-2) variable data printing conformance; levels vt1, vt2, default vt1" },
+        { name: "pades", validator: :Pades, levels: %w[b-b b-t b-lt b-lta],
+          level_map: { "b-b" => :"B-B", "b-t" => :"B-T", "b-lt" => :"B-LT", "b-lta" => :"B-LTA" }.freeze,
+          description: "PAdES (ETSI EN 319 142) signature conformance; levels b-b, b-t, b-lt, b-lta, default b-b" },
+        { name: "ltv", validator: :Ltv, description: "Long-term validation (ETSI EN 319 102-1)" },
+        { name: "pdf_2_af", validator: :Pdf2AF, description: "PDF 2.0 Associated Files conformance" },
+        { name: "tagged_pdf", validator: :TaggedPdf, description: "Tagged PDF accessibility conformance" },
+      ],
+    )
 
-    SVG_PROFILES = [
-      { name: "base", description: "Base SVG validation profile with common requirements" },
-      { name: "lucid_fix", description: "Lucid SVG fix profile: removes invalid use element references and namespace attributes" },
-      { name: "metanorma-sample", description: "Metanorma SVG profile with embedded resources" },
-      { name: "no_external_css", description: "Security-focused profile that disallows external CSS references" },
-      { name: "svg_1_1_full_static", description: "SVG 1.1 Full (Second Edition) document grammar under static processing" },
-      { name: "svg_1_2_rfc", description: "SVG 1.2 RFC profile (RFC 7996): black and white diagrams for technical documents" },
-      { name: "svg_1_2_rfc_with_rdf", description: "SVG 1.2 RFC profile with RDF metadata support" },
-      { name: "svg_2_secure_static", description: "Opt-in SVG 2 secure-static processing mode" },
-    ].freeze
+    SVG_PROFILES = Ractor.make_shareable(
+      [
+        { name: "base", description: "Base SVG validation profile with common requirements" },
+        { name: "lucid_fix", description: "Lucid SVG fix profile: removes invalid use element references and namespace attributes" },
+        { name: "metanorma-sample", description: "Metanorma SVG profile with embedded resources" },
+        { name: "no_external_css", description: "Security-focused profile that disallows external CSS references" },
+        { name: "svg_1_1_full_static", description: "SVG 1.1 Full (Second Edition) document grammar under static processing" },
+        { name: "svg_1_2_rfc", description: "SVG 1.2 RFC profile (RFC 7996): black and white diagrams for technical documents" },
+        { name: "svg_1_2_rfc_with_rdf", description: "SVG 1.2 RFC profile with RDF metadata support" },
+        { name: "svg_2_secure_static", description: "Opt-in SVG 2 secure-static processing mode" },
+      ],
+    )
 
-    CGM_PROFILES = [
-      { name: "webcgm21", description: "WebCGM 2.1 profile of ISO/IEC 8632" },
-    ].freeze
+    CGM_PROFILES = Ractor.make_shareable(
+      [
+        { name: "webcgm21", description: "WebCGM 2.1 profile of ISO/IEC 8632" },
+      ],
+    )
 
-    EMF_PROFILES = [
-      { name: "strict", description: "Every EMF conformance rule at its declared severity" },
-      { name: "tolerant", description: "Rules with a tolerant reason are downgraded to warnings" },
-    ].freeze
+    EMF_PROFILES = Ractor.make_shareable(
+      [
+        { name: "strict", description: "Every EMF conformance rule at its declared severity" },
+        { name: "tolerant", description: "Rules with a tolerant reason are downgraded to warnings" },
+      ],
+    )
 
-    PROFILES = {
-      svg: SVG_PROFILES, pdf: PDF_PROFILES, cgm: CGM_PROFILES, emf: EMF_PROFILES, postscript: []
-    }.freeze
+    PROFILES = Ractor.make_shareable(
+      {
+        svg: SVG_PROFILES, pdf: PDF_PROFILES, cgm: CGM_PROFILES, emf: EMF_PROFILES, postscript: []
+      },
+    )
 
     module_function
+
+    # Loads the family validator gems of `formats` (every format by default)
+    # so that a worker Ractor can validate: `require` is a main-Ractor
+    # operation (see .load_validator), so the loading has to happen before the
+    # workers are spawned. Returns the formats it loaded.
+    def load_formats(formats = FORMATS)
+      formats.each { |format| require VALIDATOR_GEMS.fetch(format) }
+      formats
+    end
+
+    # Requires the family validator gem of `format`, from the main Ractor
+    # only. RubyGems guards `require` with a process-wide activation monitor
+    # that is not shareable, so on Ruby < 3.4 a worker Ractor raises
+    # Ractor::IsolationError instead of loading anything. A worker validates
+    # with the gems the main Ractor loaded already (.load_formats); a gem it
+    # never loaded surfaces as the NameError of the missing constant, which
+    # .validate_bytes reports as a status :error result.
+    def load_validator(format)
+      return unless Ractor.current.equal?(Ractor.main)
+
+      require VALIDATOR_GEMS.fetch(format)
+    end
 
     # Validate the file at `path`. Returns a FileResult; never raises for
     # unreadable files or validator failures (those become status :error).
@@ -115,13 +159,13 @@ module Eikogram
                              [Diagnostic.new(code: "svg.not_well_formed", severity: :error, message: malformed)])
       end
 
-      require "eikogram/svg_conform"
+      load_validator(:svg)
       result = Eikogram::SvgConform::Validator.new.validate(bytes, profile: name)
       result_from(path, :svg, name, svg_diagnostics(result))
     end
 
     def validate_pdf(path, bytes, profile, level)
-      require "eikogram/pdf"
+      load_validator(:pdf)
 
       document = pdf_document(path, bytes, profile)
       return document if document.is_a?(FileResult)
@@ -148,7 +192,7 @@ module Eikogram
       check_profile(:cgm, name)
       raise Error, "profile #{name} takes no level" if level
 
-      require "eikogram/cgm"
+      load_validator(:cgm)
       document = parse_cgm(path, bytes, name)
       return document if document.is_a?(FileResult)
 
@@ -161,7 +205,7 @@ module Eikogram
       check_profile(:emf, name)
       raise Error, "profile #{name} takes no level" if level
 
-      require "eikogram/emf"
+      load_validator(:emf)
       report = Eikogram::Emf::Conformance.check(bytes, profile: name.to_sym)
       diagnostics = report.diagnostics.map do |diagnostic|
         Diagnostic.new(code: diagnostic.requirement_id, severity: diagnostic.severity,
@@ -176,7 +220,7 @@ module Eikogram
         raise Error, "unknown PostScript language level `#{level}` (expected 1, 2 or 3)"
       end
 
-      require "eikogram/postscript"
+      load_validator(:postscript)
       report = Eikogram::Postscript.validate(bytes, level: level&.to_i, engine: :auto)
       diagnostics = report.diagnostics.map do |diagnostic|
         context = diagnostic.context.is_a?(Hash) ? diagnostic.context : {}
@@ -309,7 +353,7 @@ module Eikogram
     end
 
     def cgm_webcgm_diagnostics(document)
-      require "eikogram/cgm"
+      load_validator(:cgm)
       report = Eikogram::Cgm::WebCGM.validate(document)
       report.diagnostics.map do |diagnostic|
         Diagnostic.new(code: diagnostic.code, severity: diagnostic.severity,
