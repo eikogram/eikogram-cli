@@ -18,7 +18,7 @@ Gem::Specification.new do |spec|
     --profile, and the verdict is reported in plain text or JSON.
   HEREDOC
 
-  spec.homepage = "https://github.com/eikogram/eikogram-cli-ruby
+  spec.homepage = "https://github.com/eikogram/eikogram-cli-ruby"
   spec.license = "BSD-3-Clause"
   spec.required_ruby_version = ">= 3.3.0"
 
