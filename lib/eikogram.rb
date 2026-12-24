@@ -30,4 +30,12 @@ module Eikogram
   def self.validate_bytes(bytes, profile: nil, level: nil)
     Validator.validate_bytes(bytes, profile: profile, level: level)
   end
+
+  # Loads the family validator gems of `formats` (every format by default) so
+  # that a worker Ractor can validate: a `require` runs in the main Ractor
+  # only, so the loading has to happen before the workers are spawned. Returns
+  # the formats it loaded.
+  def self.load_validators(formats = Validator::FORMATS)
+    Validator.load_formats(formats)
+  end
 end
