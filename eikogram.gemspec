@@ -18,14 +18,14 @@ Gem::Specification.new do |spec|
     --profile, and the verdict is reported in plain text or JSON.
   HEREDOC
 
-  spec.homepage = "https://github.com/eikogram/eikogram-cli"
+  spec.homepage = "https://github.com/eikogram/eikogram-cli-ruby
   spec.license = "BSD-3-Clause"
   spec.required_ruby_version = ">= 3.3.0"
 
   spec.metadata["homepage_uri"] = spec.homepage
-  spec.metadata["source_code_uri"] = "https://github.com/eikogram/eikogram-cli/tree/main"
-  spec.metadata["changelog_uri"] = "https://github.com/eikogram/eikogram-cli/blob/main/CHANGELOG.md"
-  spec.metadata["bug_tracker_uri"] = "https://github.com/eikogram/eikogram-cli/issues"
+  spec.metadata["source_code_uri"] = "https://github.com/eikogram/eikogram-cli-ruby/tree/main"
+  spec.metadata["changelog_uri"] = "https://github.com/eikogram/eikogram-cli-ruby/blob/main/CHANGELOG.md"
+  spec.metadata["bug_tracker_uri"] = "https://github.com/eikogram/eikogram-cli-ruby/issues"
   spec.metadata["rubygems_mfa_required"] = "true"
 
   spec.files = Dir.chdir(__dir__) do

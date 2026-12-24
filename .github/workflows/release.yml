@@ -3,9 +3,8 @@ name: release
 # Publishes the eikogram gem to rubygems.org through Trusted Publishing (OIDC):
 # the rubygems/configure-rubygems-credentials step exchanges the Actions
 # id-token for a short-lived push credential. The gem's Trusted Publisher
-# entry on rubygems.org must allow owner=eikogram, repo=eikogram-cli,
-# workflow=release.yml (a pending trusted publisher while the gem does not
-# exist yet; the first push then claims the name).
+# entry on rubygems.org must allow owner=eikogram, repo=eikogram-cli-ruby,
+# workflow=release.yml.
 #
 # Owner-gated via workflow_dispatch. Versions are bumped in
 # lib/eikogram/version.rb before dispatching; an already-pushed gem/version is
