@@ -118,21 +118,21 @@ RSpec.describe Eikogram::Validator do
     it "validates source with eikogram-postscript" do
       result = described_class.validate_bytes(Fixtures.postscript_valid, path: "valid.ps")
       expect(result.format).to eq(:postscript)
-      expect(result.status).to eq(:conformant), result.diagnostics.map(&:to_h).inspect
+      expect(result.status).to eq(:conformant), [result.note, result.diagnostics.map(&:to_h)].inspect
     end
 
     it "reports a language-level violation as nonconformant" do
       result = described_class.validate_bytes(Fixtures.postscript_level_violation,
                                               path: "level.ps")
-      expect(result.status).to eq(:nonconformant)
+      expect(result.status).to eq(:nonconformant), [result.note, result.diagnostics.map(&:to_h)].inspect
       expect(result.diagnostics.any?(&:error?)).to be(true)
     end
 
     it "accepts a language level override" do
       result = described_class.validate_bytes(Fixtures.postscript_level_violation,
                                               level: "3")
-      expect(result.profile).to eq("level3")
-      expect(result.status).to eq(:conformant)
+      expect(result.profile).to eq("level3"), [result.note, result.diagnostics.map(&:to_h)].inspect
+      expect(result.status).to eq(:conformant), [result.note, result.diagnostics.map(&:to_h)].inspect
     end
 
     it "rejects an unknown profile" do
