@@ -26,8 +26,11 @@ module Fixtures
       short(0, 1, string("webcgm")),
       short(1, 1, i16s([1])),
       short(1, 2, string(description)),
-      short(1, 15, string("DRAWINGPLUS")),
-      short(1, 12, i16s([1])),
+      # Class-1 descriptor identifiers follow ISO/IEC 8632-3: METAFILE ELEMENT
+      # LIST is 11 and CHARACTER CODING ANNOUNCER is 15 (basic 8-bit = 1),
+      # the numbering eikogram-cgm corrected in 0.1.2.
+      short(1, 11, string("DRAWINGPLUS")),
+      short(1, 15, i16s([1])),
       short(0, 3, string("P")),
       short(2, 1, i16s([1]) + fixed_point(1.0)),
       short(2, 6, i16s([0, 0, 100, 100])),
