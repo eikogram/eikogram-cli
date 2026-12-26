@@ -1,8 +1,8 @@
 name: release
 
 # Publishes the eikogram gem for every supported platform through the
-# rb-sys-dock cross-gem matrix (.github/actions/cross-gem-rc2, on
-# rake-compiler-dock 1.13.0.rc2), the parsanol-ruby release layout: one
+# rb-sys-dock cross-gem matrix (.github/actions/cross-gem-1.13, on
+# rake-compiler-dock 1.13.0), the parsanol-ruby release layout: one
 # precompiled native gem per platform
 # plus the plain ruby-platform SOURCE gem (compile on install). Versions
 # are bumped in lib/eikogram/version.rb before dispatching; every pkg/*.gem is
@@ -77,12 +77,11 @@ jobs:
         with:
           ruby-version: "3.4"
 
-      # Cross build on rake-compiler-dock 1.13.0.rc2 (adds Ruby 4.1) via
-      # the local cross-gem-rc2 action: rb_sys 0.9.130 pins
-      # rake-compiler-dock = 1.12.0 and upstream oxidize-rb/rb-sys#816 is
-      # rc1 only, so that action swaps in rc2 and rebuilds the rb-sys
-      # image on the rc2 base.
-      - uses: ./.github/actions/cross-gem-rc2
+      # Cross build on rake-compiler-dock 1.13.0 (stable, carries Ruby
+      # 4.1.0 final) via the local cross-gem-1.13 action: rb_sys 0.9.130
+      # pins rake-compiler-dock = 1.12.0, so that action swaps in 1.13.0
+      # and rebuilds the rb-sys image on the 1.13.0 base.
+      - uses: ./.github/actions/cross-gem-1.13
         id: cross-gem
         with:
           platform: ${{ matrix.ruby-platform }}
