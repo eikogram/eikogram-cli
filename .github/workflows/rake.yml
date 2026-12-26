@@ -9,14 +9,6 @@ on:
     tags: [ v* ]
   pull_request:
 
-# lutaml 0.12.48 ships no Ruby 4.1 native gem, so on 4.1 bundler builds its
-# Rust extension from source and that build fails. The suite only needs the
-# model layer: take lutaml's own pure-Ruby lane (its extconf writes a noop
-# Makefile) until a 4.1 platform gem is published. On Rubies that resolve to
-# a platform gem this variable is never consulted.
-env:
-  LUTAML_PURE_RUBY: "1"
-
 jobs:
   rake:
     strategy:
