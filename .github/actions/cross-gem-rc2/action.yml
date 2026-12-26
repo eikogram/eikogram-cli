@@ -242,7 +242,11 @@ runs:
         if [ -n "$INPUT_RUBY_VERSIONS" ] && [ "$INPUT_RUBY_VERSIONS" != "default" ]; then
           args+=(--ruby-versions "$INPUT_RUBY_VERSIONS")
         fi
-        rb-sys-dock "${args[@]}" --build
+        # Same command as rb-sys-dock --build, with LUTAML_PURE_RUBY=1 set:
+        # the container's Ruby is 4.1 and lutaml (through eikogram-svg-conform)
+        # had no 4.1 native gem, so bundler would compile its Rust extension
+        # and fail; lutaml's extconf writes a noop Makefile for this variable.
+        rb-sys-dock "${args[@]}" -- "export LUTAML_PURE_RUBY=1; test -f Gemfile && bundle install && bundle exec rake native:\$RUBY_TARGET gem || rake native:\$RUBY_TARGET gem"
 
     - name: Save cache
       uses: actions/cache/save@v5
